@@ -3,14 +3,12 @@ from typing import TextIO, Optional
 import pytimeparser
 from nonebot_plugin_access_control_api.service import Service
 from nonebot_plugin_access_control_api.models.rate_limit import RateLimitRule
-from nonebot_plugin_access_control_api.service.methods import (
-    get_service_by_qualified_name,
-)
 from nonebot_plugin_access_control_api.errors import (
     AccessControlQueryError,
     AccessControlBadRequestError,
 )
 
+from .utils.service import require_service
 from ..repository.utils import use_ac_session
 from .utils.permission import require_superuser_or_script
 
@@ -54,9 +52,7 @@ async def add(
         raise AccessControlBadRequestError("给定的限制时间段（--span）不合法")
 
     async with use_ac_session():
-        service = get_service_by_qualified_name(service_name)
-        if service is None:
-            raise AccessControlQueryError(f"找不到服务 {service_name}")
+        service = require_service(service_name)
 
         rule = await service.add_rate_limit_rule(
             subject, parsed_time_span, limit, overwrite or False
@@ -90,9 +86,7 @@ async def ls(f: TextIO, service_name: Optional[str], subject: Optional[str]):
                 x async for x in Service.get_all_rate_limit_rules_by_subject(subject)
             ]
         else:
-            service = get_service_by_qualified_name(
-                service_name, raise_on_not_exists=True
-            )
+            service = require_service(service_name)
 
             if not subject:
                 rules = [x async for x in service.get_rate_limit_rules()]
