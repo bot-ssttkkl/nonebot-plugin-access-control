@@ -1,15 +1,13 @@
 from typing import TextIO, Optional
 
+from nonebot_plugin_access_control_api.service import Service
 from nonebot_plugin_access_control_api.models.permission import Permission
-from nonebot_plugin_access_control_api.service import (
-    Service,
-    get_service_by_qualified_name,
-)
 from nonebot_plugin_access_control_api.errors import (
     AccessControlQueryError,
     AccessControlBadRequestError,
 )
 
+from .utils.service import require_service
 from ..repository.utils import use_ac_session
 from .utils.permission import require_superuser_or_script
 
@@ -42,7 +40,7 @@ async def set_(
         )
 
     async with use_ac_session():
-        service = get_service_by_qualified_name(service_name, raise_on_not_exists=True)
+        service = require_service(service_name)
         await service.set_permission(subject, allow)
     p = Permission(service, subject, allow)
     f.write(_map_permission(p))
@@ -56,7 +54,7 @@ async def rm(f: TextIO, service_name: Optional[str], subject: Optional[str]):
         )
 
     async with use_ac_session():
-        service = get_service_by_qualified_name(service_name, raise_on_not_exists=True)
+        service = require_service(service_name)
         ok = await service.remove_permission(subject)
     if ok:
         f.write("删除成功")
@@ -74,9 +72,7 @@ async def ls(f: TextIO, service_name: Optional[str], subject: Optional[str]):
                 x async for x in Service.get_all_permissions_by_subject(subject)
             ]
         else:
-            service = get_service_by_qualified_name(
-                service_name, raise_on_not_exists=True
-            )
+            service = require_service(service_name)
             if not subject:
                 permissions = [x async for x in service.get_permissions()]
             else:
